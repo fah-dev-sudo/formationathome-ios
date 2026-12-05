@@ -1,6 +1,6 @@
 # بناء تطبيق الآيفون في السحابة (بدون جهاز Mac)
 #  - عند كل رفع للكود: بناء تجريبي للمحاكي (بدون توقيع) للتأكد أن الكود سليم.
-#  - عند التشغيل اليدوي (Run workflow): بناء موقّع ورفعه إلى TestFlight،
+#  - عند التشغيل اليدوي مع تفعيل "upload": بناء موقّع ورفعه إلى TestFlight،
 #    ويتطلب أسرار المستودع: ASC_KEY_ID و ASC_ISSUER_ID و ASC_KEY_P8 و APPLE_TEAM_ID.
 name: iOS
 
@@ -9,10 +9,10 @@ on:
     branches: [main]
   workflow_dispatch:
     inputs:
-      testflight:
+      upload:
         description: "رفع نسخة إلى TestFlight"
         type: boolean
-        default: true
+        default: false
 
 jobs:
   build:
@@ -25,35 +25,19 @@ jobs:
         run: |
           xcodebuild -project FormationAtHome.xcodeproj -scheme FormationAtHome \
             -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
-            -configuration Debug CODE_SIGNING_ALLOWED=NO build > build.log 2>&1 || { grep -E "error:" build.log | head -60; tail -40 build.log; exit 1; }
-          grep -c "warning:" build.log || true
+            -configuration Debug CODE_SIGNING_ALLOWED=NO build > build.log 2>&1 || { grep -E "error:" build.log | sort -u | head -80; tail -30 build.log; exit 1; }
           tail -3 build.log
-
-  testflight:
-        description: "رفع نسخة إلى TestFlight"
-        type: boolean
-        default: true
-
-jobs:
-  build:
-    runs-on: macos-15
-    steps:
-      - uses: actions/checkout@v4
-      - name: XcodeGen
-        run: brew install xcodegen && xcodegen generate
-      - name: Build for simulator (unsigned)
-        run: |
-          set -o pipefail
-          xcodebuild -project FormationAtHome.xcodeproj -scheme FormationAtHome \
-            -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
-            -configuration Debug CODE_SIGNING_ALLOWED=NO build 2>&1 | grep -E "error:|warning: unreachable|BUILD (SUCCEEDED|FAILED)|\*\*" || true
-          xcodebuild -project FormationAtHome.xcodeproj -scheme FormationAtHome \
-            -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
-            -configuration Debug CODE_SIGNING_ALLOWED=NO build -quiet
+      - name: Build log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-log
+          path: build.log
+          if-no-files-found: ignore
 
   testflight:
     needs: build
-    if: ${{ github.event_name == 'workflow_dispatch' && inputs.testflight }}
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.upload }}
     runs-on: macos-15
     env:
       ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
