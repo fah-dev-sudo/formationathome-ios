@@ -203,7 +203,7 @@ final class WebController: NSObject, ObservableObject, WKNavigationDelegate, WKU
             return .allow
         }
         if ["http", "https", "mailto", "tel", "whatsapp"].contains(scheme) {
-            UIApplication.shared.open(url)
+            UIApplication.shared.open(url, options: [:], completionHandler: nil)
         }
         return .cancel
     }
