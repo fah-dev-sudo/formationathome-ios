@@ -1,0 +1,66 @@
+name: FormationAtHome
+options:
+  bundleIdPrefix: com.formationathome
+  deploymentTarget:
+    iOS: "16.0"
+  developmentLanguage: ar
+packages:
+  Firebase:
+    url: https://github.com/firebase/firebase-ios-sdk
+    from: 11.6.0
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    MARKETING_VERSION: "1.0.0"
+    CURRENT_PROJECT_VERSION: "1"
+targets:
+  FormationAtHome:
+    type: application
+    platform: iOS
+    sources:
+      - path: FAH
+    dependencies:
+      - package: Firebase
+        product: FirebaseMessaging
+    entitlements:
+      path: FAH/FAH.entitlements
+      properties:
+        aps-environment: production
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.formationathome.teacher
+        PRODUCT_NAME: FormationAtHome
+        TARGETED_DEVICE_FAMILY: "1"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        CODE_SIGN_STYLE: Automatic
+        ENABLE_PREVIEWS: NO
+    info:
+      path: FAH/Info.plist
+      properties:
+        CFBundleDisplayName: Formation At Home
+        CFBundleDevelopmentRegion: ar
+        CFBundleLocalizations: [ar, fr]
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        ITSAppUsesNonExemptEncryption: false
+        LSRequiresIPhoneOS: true
+        UILaunchScreen:
+          UIColorName: ""
+        UIRequiresFullScreen: true
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+        UIStatusBarStyle: UIStatusBarStyleLightContent
+        LSApplicationQueriesSchemes: [whatsapp]
+        UIBackgroundModes: [remote-notification]
+        FirebaseAppDelegateProxyEnabled: false
+schemes:
+  FormationAtHome:
+    build:
+      targets:
+        FormationAtHome: all
+    run:
+      config: Debug
+    archive:
+      config: Release
