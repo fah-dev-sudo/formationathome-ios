@@ -6,9 +6,9 @@ import FirebaseMessaging
 /// إعداد Firebase لتطبيق الآيفون (من إعدادات مشروع Firebase ← تطبيق iOS).
 /// إذا بقيت هذه القيم فارغة يعمل التطبيق بشكل عادي بدون إشعارات.
 enum FirebaseConfig {
-    static let googleAppID = ""          // مثال: 1:1008453703759:ios:xxxxxxxx
+    static let googleAppID = "1:1008453703759:ios:a9de26b4b88b95ed4e323a"
     static let gcmSenderID = "1008453703759"
-    static let apiKey = ""
+    static let apiKey = "AIzaSyAWPVeopAxOp187Vpc72Ms8ALH5M6rm4nM"
     static let projectID = "formation-at-home"
     static var isSet: Bool { !googleAppID.isEmpty && !apiKey.isEmpty }
 }
