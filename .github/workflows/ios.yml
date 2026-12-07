@@ -13,6 +13,10 @@ on:
         description: "رفع نسخة إلى TestFlight"
         type: boolean
         default: false
+      store:
+        description: "تحديث صفحة App Store (النصوص والصور وربط البناء)"
+        type: boolean
+        default: false
 
 jobs:
   build:
@@ -98,3 +102,19 @@ jobs:
         run: |
           rm -f "$RUNNER_TEMP/keys/AuthKey_${ASC_KEY_ID}.p8" "$RUNNER_TEMP"/dist.* || true
           security delete-keychain "$RUNNER_TEMP/fah-signing.keychain-db" || true
+
+  store:
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.store }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Update App Store page
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+        run: |
+          printf '%s' "$ASC_KEY_P8" > "$RUNNER_TEMP/key.p8"
+          pip install --quiet pyjwt cryptography
+          ASC_KEY_PATH="$RUNNER_TEMP/key.p8" python3 ci/asc_store.py
+          rm -f "$RUNNER_TEMP/key.p8"
