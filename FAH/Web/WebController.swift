@@ -43,6 +43,7 @@ final class WebController: NSObject, ObservableObject, WKNavigationDelegate, WKU
         webView.navigationDelegate = self
         webView.uiDelegate = self
         webView.allowsBackForwardNavigationGestures = true
+        webView.allowsLinkPreview = false
         webView.scrollView.contentInsetAdjustmentBehavior = .automatic
         observers = [
             webView.observe(\.estimatedProgress, options: [.new]) { [weak self] w, _ in
@@ -348,7 +349,7 @@ struct PlatformTab: View {
     var body: some View {
         NavigationStack {
             ZStack(alignment: .top) {
-                WebViewHost(webView: web.webView)
+                WebViewHost(webView: web.webView).screenProtected()
                 if web.progress > 0 && web.progress < 1 {
                     ProgressView(value: web.progress).tint(.fahCyan)
                 }

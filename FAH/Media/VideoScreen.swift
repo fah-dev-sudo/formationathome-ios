@@ -53,11 +53,11 @@ struct VideoScreen: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
                     playerArea
+                        .background(Color.black)
+                        .screenProtected()
                         .aspectRatio(16 / 9, contentMode: .fit)
                         .frame(maxWidth: .infinity)
-                        .background(Color.black)
                         .clipShape(RoundedRectangle(cornerRadius: 16))
-                        .captureShield()
 
                     VStack(alignment: .leading, spacing: 4) {
                         Text(title).font(.headline)
@@ -124,6 +124,7 @@ struct VideoScreen: View {
         try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .moviePlayback)
         let p = AVPlayer(url: dm.fileURL(e))
         p.allowsExternalPlayback = AppState.shared.user?.canCapture ?? false
+        p.preventsDisplaySleepDuringVideoPlayback = true
         player = p
         p.play()
     }
@@ -208,15 +209,17 @@ struct YouTubeEmbed: UIViewRepresentable {
         let cfg = WKWebViewConfiguration()
         cfg.allowsInlineMediaPlayback = true
         cfg.mediaTypesRequiringUserActionForPlayback = []
+        cfg.allowsPictureInPictureMediaPlayback = false
         let w = WKWebView(frame: .zero, configuration: cfg)
+        w.allowsLinkPreview = false
         w.isOpaque = false
         w.backgroundColor = .black
         w.scrollView.isScrollEnabled = false
         let html = """
         <!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1">
         <style>html,body{margin:0;background:#000;height:100%}iframe{position:absolute;inset:0;width:100%;height:100%;border:0}</style></head>
-        <body><iframe src="https://www.youtube-nocookie.com/embed/\(videoId)?playsinline=1&rel=0&modestbranding=1&autoplay=1&fs=1"
-        allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe></body></html>
+        <body><iframe src="https://www.youtube-nocookie.com/embed/\(videoId)?playsinline=1&rel=0&modestbranding=1&autoplay=1&fs=0&disablekb=1"
+        allow="autoplay; encrypted-media"></iframe></body></html>
         """
         w.loadHTMLString(html, baseURL: URL(string: Config.site))
         return w
@@ -249,7 +252,7 @@ struct PdfScreen: View {
         NavigationStack {
             Group {
                 if let document {
-                    PDFKitView(document: document).captureShield()
+                    PDFKitView(document: document).screenProtected()
                 } else if let error {
                     EmptyStateView(icon: "doc.badge.ellipsis", text: error)
                 } else {
@@ -296,7 +299,7 @@ func pdfBody(_ b: Data) -> Data? {
 struct PDFKitView: UIViewRepresentable {
     let document: PDFDocument
     func makeUIView(context: Context) -> PDFView {
-        let v = PDFView()
+        let v = NoCopyPDFView()
         v.autoScales = true
         v.displayMode = .singlePageContinuous
         v.displayDirection = .vertical
