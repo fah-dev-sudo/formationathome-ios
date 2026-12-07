@@ -38,7 +38,7 @@ jobs:
   testflight:
     needs: build
     if: ${{ github.event_name == 'workflow_dispatch' && inputs.upload }}
-    runs-on: macos-26
+    runs-on: macos-15-intel
     env:
       ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
       ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
