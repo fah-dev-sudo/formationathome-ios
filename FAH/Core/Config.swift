@@ -61,9 +61,11 @@ func stripHTML(_ s: String) -> String {
 }
 
 func formatSize(_ b: Int64) -> String {
-    let f = ByteCountFormatter()
-    f.countStyle = .file
-    return f.string(fromByteCount: b)
+    let units = ["بايت", "ك.ب", "م.ب", "ج.ب"]
+    var v = Double(max(0, b)), i = 0
+    while v >= 1024 && i < units.count - 1 { v /= 1024; i += 1 }
+    let n = i == 0 || v >= 100 ? String(Int(v.rounded())) : String(format: "%.1f", v)
+    return n + " " + units[i]
 }
 
 func relativeDate(_ ts: Int64) -> String {

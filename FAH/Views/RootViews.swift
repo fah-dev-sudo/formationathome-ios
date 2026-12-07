@@ -214,6 +214,7 @@ struct MainView: View {
             .environmentObject(app)
             .environmentObject(Net.shared)
             .environment(\.layoutDirection, .rightToLeft)
+            .preferredColorScheme(.light)
         }
         .onAppear {
             web.onVideo = { id, title, course in overlay = .video(key: "yt:" + id, title: title, youtube: id, course: course) }

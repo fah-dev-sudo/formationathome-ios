@@ -348,7 +348,7 @@ struct PlatformTab: View {
     var body: some View {
         NavigationStack {
             ZStack(alignment: .top) {
-                WebViewHost(webView: web.webView).ignoresSafeArea(edges: .bottom)
+                WebViewHost(webView: web.webView)
                 if web.progress > 0 && web.progress < 1 {
                     ProgressView(value: web.progress).tint(.fahCyan)
                 }

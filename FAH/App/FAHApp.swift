@@ -27,6 +27,7 @@ struct FAHApp: App {
                 .environment(\.layoutDirection, .rightToLeft)
                 .environment(\.locale, Locale(identifier: "ar"))
                 .tint(.fahBlue)
+                .preferredColorScheme(.light)
         }
         .onChange(of: phase) { p in
             if p == .active { app.onForeground() }
