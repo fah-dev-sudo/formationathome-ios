@@ -43,8 +43,11 @@ struct CommunityTab: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .navigationBarTrailing) {
-                    Button { showCompose = true } label: { Image(systemName: "square.and.pencil") }
-                        .disabled(!net.isOnline)
+                    // النشر في المجتمع خاص بالإدارة فقط؛ الأساتذة يتفاعلون بالإعجاب والتعليق
+                    if app.user?.isManager ?? false {
+                        Button { showCompose = true } label: { Image(systemName: "square.and.pencil") }
+                            .disabled(!net.isOnline)
+                    }
                 }
             }
             .sheet(isPresented: $showCompose) {
@@ -57,6 +60,7 @@ struct CommunityTab: View {
                     if let i = posts.firstIndex(where: { $0.id == p.id }) { posts[i].comments = count }
                 }
                 .environment(\.layoutDirection, .rightToLeft)
+                .environmentObject(app)
             }
         }
         .task {
@@ -278,6 +282,15 @@ struct CommentsView: View {
     @State private var text = ""
     @State private var loading = true
     @State private var sending = false
+    @State private var reportTarget: CComment?
+    @State private var reported = false
+    @State private var blockedTick = 0
+    @EnvironmentObject var app: AppState
+
+    private var visible: [CComment] {
+        _ = blockedTick
+        return comments.filter { !BlockList.isBlocked($0.user?.id) }
+    }
 
     var body: some View {
         NavigationStack {
@@ -287,7 +300,7 @@ struct CommentsView: View {
                 } else if comments.isEmpty {
                     EmptyStateView(icon: "bubble.right", text: "لا توجد تعليقات بعد. كن أول من يعلّق!")
                 } else {
-                    List(comments) { c in
+                    List(visible) { c in
                         HStack(alignment: .top, spacing: 10) {
                             AvatarView(url: c.user?.avatar, name: c.user?.name ?? "", size: 34)
                             VStack(alignment: .leading, spacing: 3) {
@@ -297,6 +310,17 @@ struct CommentsView: View {
                             }
                         }
                         .swipeActions {
+                            if c.can_delete ?? false {
+                                Button(role: .destructive) { delete(c) } label: { Label("حذف", systemImage: "trash") }
+                            }
+                        }
+                        .contextMenu {
+                            if c.user?.id != app.user?.id && !(c.user?.manager ?? false) {
+                                Button { reportTarget = c } label: { Label("إبلاغ عن التعليق", systemImage: "exclamationmark.bubble") }
+                                Button(role: .destructive) { BlockList.block(c.user?.id); blockedTick += 1 } label: {
+                                    Label("حظر \(c.user?.name ?? "المستخدم")", systemImage: "hand.raised")
+                                }
+                            }
                             if c.can_delete ?? false {
                                 Button(role: .destructive) { delete(c) } label: { Label("حذف", systemImage: "trash") }
                             }
@@ -315,6 +339,11 @@ struct CommentsView: View {
             .navigationTitle("التعليقات")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("إغلاق") { dismiss() } } }
+            .confirmationDialog("الإبلاغ عن تعليق مسيء؟", isPresented: Binding(get: { reportTarget != nil }, set: { if !$0 { reportTarget = nil } }), titleVisibility: .visible) {
+                Button("إبلاغ الإدارة", role: .destructive) { if let c = reportTarget { report(c) } }
+                Button("إلغاء", role: .cancel) {}
+            } message: { Text("سيُرسل التعليق إلى إدارة المنصة لمراجعته وحذفه إن خالف القواعد.") }
+            .alert("شكراً لك", isPresented: $reported) { Button("حسناً") {} } message: { Text("وصل بلاغك إلى الإدارة وستتم مراجعته خلال 24 ساعة.") }
         }
         .task {
             comments = (try? await Api.shared.comments(post.id).comments) ?? []
@@ -332,6 +361,14 @@ struct CommentsView: View {
                 text = ""
                 onCount(r.comments ?? comments.count)
             }
+        }
+    }
+
+    private func report(_ c: CComment) {
+        let body = "🚩 بلاغ عن تعليق مسيء\nالمنشور: #\(post.id)\nالتعليق: #\(c.id)\nالكاتب: \(c.user?.name ?? "") (#\(c.user?.id ?? 0))\nالنص: \(c.content ?? "")"
+        Task {
+            try? await Api.shared.sendSupport(body)
+            reported = true
         }
     }
 
@@ -467,5 +504,21 @@ struct SupportInboxView: View {
     private func load() async {
         threads = (try? await Api.shared.threads().threads) ?? threads
         loading = false
+    }
+}
+
+
+/// قائمة المستخدمين المحظورين محلياً: تُخفى تعليقاتهم عن هذا الجهاز
+enum BlockList {
+    private static let key = "fah.blocked.users"
+    static func isBlocked(_ id: Int?) -> Bool {
+        guard let id else { return false }
+        return (UserDefaults.standard.array(forKey: key) as? [Int] ?? []).contains(id)
+    }
+    static func block(_ id: Int?) {
+        guard let id else { return }
+        var a = UserDefaults.standard.array(forKey: key) as? [Int] ?? []
+        if !a.contains(id) { a.append(id) }
+        UserDefaults.standard.set(a, forKey: key)
     }
 }
