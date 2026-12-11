@@ -1,0 +1,62 @@
+# بناء تطبيق الآيفون ورفعه إلى TestFlight عبر Codemagic (أجهزة Mac سحابية)
+# يُشغَّل يدوياً فقط من لوحة Codemagic أو عبر الـ API.
+# المتغيرات السرّية في مجموعة "app_store" داخل Codemagic:
+#   ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_P8 (محتوى ملف .p8 كاملاً), APPLE_TEAM_ID
+workflows:
+  ios-testflight:
+    name: iOS → TestFlight
+    instance_type: mac_mini_m2
+    max_build_duration: 60
+    environment:
+      xcode: latest
+      groups:
+        - app_store
+    scripts:
+      - name: Xcode version
+        script: xcodebuild -version
+      - name: XcodeGen
+        script: brew install xcodegen && xcodegen generate
+      - name: App Store Connect key
+        script: |
+          mkdir -p "$CM_BUILD_DIR/.keys"
+          printf '%s' "$ASC_KEY_P8" > "$CM_BUILD_DIR/.keys/AuthKey_${ASC_KEY_ID}.p8"
+      - name: Signing (certificate + App Store profile)
+        script: |
+          python3 -m pip install --quiet --break-system-packages pyjwt cryptography || python3 -m pip install --quiet pyjwt cryptography
+          export RUNNER_TEMP="$CM_BUILD_DIR/.tmp"; mkdir -p "$RUNNER_TEMP"
+          ASC_KEY_PATH="$CM_BUILD_DIR/.keys/AuthKey_${ASC_KEY_ID}.p8" python3 ci/asc_signing.py
+      - name: Archive
+        script: |
+          BN=$((100 + ${BUILD_NUMBER:-0}))
+          echo "Build number: $BN"
+          xcodebuild -project FormationAtHome.xcodeproj -scheme FormationAtHome \
+            -configuration Release -destination 'generic/platform=iOS' \
+            -archivePath "$CM_BUILD_DIR/.tmp/FAH.xcarchive" archive \
+            CURRENT_PROJECT_VERSION=$BN > archive.log 2>&1 || { grep -E "error:" archive.log | sort -u | head -60; tail -40 archive.log; exit 1; }
+          tail -3 archive.log
+      - name: Upload to TestFlight
+        script: |
+          cat > "$CM_BUILD_DIR/.tmp/export.plist" <<PLIST
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0"><dict>
+            <key>method</key><string>app-store-connect</string>
+            <key>destination</key><string>upload</string>
+            <key>teamID</key><string>${APPLE_TEAM_ID}</string>
+            <key>signingStyle</key><string>manual</string>
+            <key>signingCertificate</key><string>Apple Distribution</string>
+            <key>provisioningProfiles</key><dict>
+              <key>com.formationathome.teacher</key><string>FAH CI AppStore</string>
+            </dict>
+            <key>manageAppVersionAndBuildNumber</key><false/>
+            <key>uploadSymbols</key><true/>
+          </dict></plist>
+          PLIST
+          xcodebuild -exportArchive -archivePath "$CM_BUILD_DIR/.tmp/FAH.xcarchive" \
+            -exportOptionsPlist "$CM_BUILD_DIR/.tmp/export.plist" -exportPath "$CM_BUILD_DIR/.tmp/export" \
+            -authenticationKeyPath "$CM_BUILD_DIR/.keys/AuthKey_${ASC_KEY_ID}.p8" \
+            -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID"
+      - name: Clean key
+        script: rm -rf "$CM_BUILD_DIR/.keys" || true
+    artifacts:
+      - archive.log
