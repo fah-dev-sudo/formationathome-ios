@@ -17,10 +17,17 @@ on:
         description: "تحديث صفحة App Store (النصوص والصور وربط البناء)"
         type: boolean
         default: false
+      runner:
+        description: "نوع جهاز البناء"
+        type: choice
+        options: [macos-15, macos-15-intel, macos-26, macos-14]
+        default: macos-15
 
 jobs:
   build:
-    runs-on: macos-15-intel
+    # عند الرفع إلى TestFlight نتخطى البناء التجريبي لتوفير الوقت
+    if: ${{ !(github.event_name == 'workflow_dispatch' && inputs.upload) }}
+    runs-on: ${{ inputs.runner || 'macos-15-intel' }}
     steps:
       - uses: actions/checkout@v4
       - name: XcodeGen
@@ -40,9 +47,8 @@ jobs:
           if-no-files-found: ignore
 
   testflight:
-    needs: build
     if: ${{ github.event_name == 'workflow_dispatch' && inputs.upload }}
-    runs-on: macos-15-intel
+    runs-on: ${{ inputs.runner || 'macos-15-intel' }}
     env:
       ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
       ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
