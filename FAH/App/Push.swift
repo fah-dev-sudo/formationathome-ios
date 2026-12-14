@@ -2,6 +2,7 @@ import SwiftUI
 import UserNotifications
 import FirebaseCore
 import FirebaseMessaging
+import FirebaseCrashlytics
 
 /// إعداد Firebase لتطبيق الآيفون (من إعدادات مشروع Firebase ← تطبيق iOS).
 /// إذا بقيت هذه القيم فارغة يعمل التطبيق بشكل عادي بدون إشعارات.
@@ -26,6 +27,8 @@ final class PushManager: NSObject, UNUserNotificationCenterDelegate, MessagingDe
         o.projectID = FirebaseConfig.projectID
         o.bundleID = Bundle.main.bundleIdentifier ?? "com.formationathome.teacher"
         FirebaseApp.configure(options: o)
+        // تقارير الأعطال تصل إلى لوحة Firebase ← Crashlytics
+        Crashlytics.crashlytics().setCrashlyticsCollectionEnabled(true)
         Messaging.messaging().delegate = self
         ready = true
     }
