@@ -278,58 +278,54 @@ struct CommentsView: View {
     let post: FeedPost
     let onCount: (Int) -> Void
     @Environment(\.dismiss) private var dismiss
+    @EnvironmentObject var app: AppState
     @State private var comments: [CComment] = []
     @State private var text = ""
     @State private var loading = true
     @State private var sending = false
+    @State private var replyTo: CComment?
     @State private var reportTarget: CComment?
-    @State private var reported = false
+    @State private var notice: String?
     @State private var blockedTick = 0
-    @EnvironmentObject var app: AppState
+    @FocusState private var focused: Bool
 
     private var visible: [CComment] {
         _ = blockedTick
         return comments.filter { !BlockList.isBlocked($0.user?.id) }
     }
+    private var roots: [CComment] { visible.filter { ($0.parent ?? 0) == 0 } }
+    private func replies(_ id: Int) -> [CComment] { visible.filter { $0.parent == id } }
 
     var body: some View {
         NavigationStack {
             VStack(spacing: 0) {
                 if loading {
                     ProgressView().frame(maxHeight: .infinity)
-                } else if comments.isEmpty {
+                } else if roots.isEmpty {
                     EmptyStateView(icon: "bubble.right", text: "لا توجد تعليقات بعد. كن أول من يعلّق!")
                 } else {
-                    List(visible) { c in
-                        HStack(alignment: .top, spacing: 10) {
-                            AvatarView(url: c.user?.avatar, name: c.user?.name ?? "", size: 34)
-                            VStack(alignment: .leading, spacing: 3) {
-                                Text(c.user?.name ?? "").font(.caption.bold())
-                                Text(c.content ?? "").font(.subheadline)
-                                Text(relativeDate(c.created ?? 0)).font(.caption2).foregroundColor(.secondary)
-                            }
-                        }
-                        .swipeActions {
-                            if c.can_delete ?? false {
-                                Button(role: .destructive) { delete(c) } label: { Label("حذف", systemImage: "trash") }
-                            }
-                        }
-                        .contextMenu {
-                            if c.user?.id != app.user?.id && !(c.user?.manager ?? false) {
-                                Button { reportTarget = c } label: { Label("إبلاغ عن التعليق", systemImage: "exclamationmark.bubble") }
-                                Button(role: .destructive) { BlockList.block(c.user?.id); blockedTick += 1 } label: {
-                                    Label("حظر \(c.user?.name ?? "المستخدم")", systemImage: "hand.raised")
-                                }
-                            }
-                            if c.can_delete ?? false {
-                                Button(role: .destructive) { delete(c) } label: { Label("حذف", systemImage: "trash") }
-                            }
+                    List {
+                        ForEach(roots) { c in
+                            row(c, reply: false)
+                            ForEach(replies(c.id)) { r in row(r, reply: true) }
                         }
                     }
                     .listStyle(.plain)
                 }
+                if let notice {
+                    Text(notice).font(.caption).foregroundColor(.fahBlue).padding(.horizontal).padding(.top, 6)
+                }
+                if let r = replyTo {
+                    HStack {
+                        Text("الرد على \(r.user?.name ?? "")").font(.caption.bold()).foregroundColor(.fahBlue)
+                        Spacer()
+                        Button { replyTo = nil } label: { Image(systemName: "xmark.circle.fill").foregroundColor(.secondary) }
+                    }
+                    .padding(.horizontal).padding(.vertical, 6).background(Color.fahBg)
+                }
                 HStack {
-                    TextField("اكتب تعليقاً…", text: $text, axis: .vertical).lineLimit(1...4)
+                    TextField(replyTo == nil ? "اكتب تعليقاً…" : "اكتب ردك…", text: $text, axis: .vertical).lineLimit(1...4)
+                        .focused($focused)
                         .padding(10).background(RoundedRectangle(cornerRadius: 20).fill(Color.fahBg))
                     Button { send() } label: { Image(systemName: "paperplane.fill").font(.title3) }
                         .disabled(sending || text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
@@ -343,7 +339,6 @@ struct CommentsView: View {
                 Button("إبلاغ الإدارة", role: .destructive) { if let c = reportTarget { report(c) } }
                 Button("إلغاء", role: .cancel) {}
             } message: { Text("سيُرسل التعليق إلى إدارة المنصة لمراجعته وحذفه إن خالف القواعد.") }
-            .alert("شكراً لك", isPresented: $reported) { Button("حسناً") {} } message: { Text("وصل بلاغك إلى الإدارة وستتم مراجعته خلال 24 ساعة.") }
         }
         .task {
             comments = (try? await Api.shared.comments(post.id).comments) ?? []
@@ -351,15 +346,76 @@ struct CommentsView: View {
         }
     }
 
+    @ViewBuilder
+    private func row(_ c: CComment, reply: Bool) -> some View {
+        HStack(alignment: .top, spacing: 10) {
+            AvatarView(url: c.user?.avatar, name: c.user?.name ?? "", size: reply ? 28 : 34)
+            VStack(alignment: .leading, spacing: 4) {
+                VStack(alignment: .leading, spacing: 3) {
+                    HStack(spacing: 4) {
+                        Text(c.user?.name ?? "").font(.caption.bold())
+                        if c.user?.manager ?? false { Image(systemName: "checkmark.seal.fill").font(.caption2).foregroundColor(.fahBlue) }
+                        Spacer(minLength: 0)
+                        Menu {
+                            if c.user?.id != app.user?.id && !(c.user?.manager ?? false) {
+                                Button { reportTarget = c } label: { Label("إبلاغ عن التعليق", systemImage: "exclamationmark.bubble") }
+                                Button(role: .destructive) {
+                                    BlockList.block(c.user?.id); blockedTick += 1
+                                    notice = "لن تظهر لك تعليقات \(c.user?.name ?? "هذا المستخدم") بعد الآن."
+                                } label: { Label("حظر \(c.user?.name ?? "المستخدم")", systemImage: "hand.raised") }
+                            }
+                            if c.can_delete ?? false {
+                                Button(role: .destructive) { delete(c) } label: { Label("حذف", systemImage: "trash") }
+                            }
+                        } label: { Image(systemName: "ellipsis").font(.caption).foregroundColor(.secondary).padding(4) }
+                    }
+                    Text(c.content ?? "").font(.subheadline).fixedSize(horizontal: false, vertical: true)
+                }
+                .padding(.horizontal, 12).padding(.vertical, 8)
+                .background(RoundedRectangle(cornerRadius: 16).fill(Color.fahBg))
+                HStack(spacing: 16) {
+                    Text(relativeDate(c.created ?? 0)).font(.caption2).foregroundColor(.secondary)
+                    Button { like(c) } label: {
+                        Text((c.liked ?? false) ? "أعجبني" : "إعجاب").font(.caption.bold())
+                            .foregroundColor((c.liked ?? false) ? .fahRed : .secondary)
+                    }.buttonStyle(.borderless)
+                    Button { replyTo = c; focused = true } label: {
+                        Text("رد").font(.caption.bold()).foregroundColor(.secondary)
+                    }.buttonStyle(.borderless)
+                    if (c.likes ?? 0) > 0 {
+                        Label("\(c.likes ?? 0)", systemImage: "heart.fill").font(.caption2).foregroundColor(.fahRed)
+                    }
+                }
+                .padding(.leading, 8)
+            }
+        }
+        .padding(.leading, reply ? 40 : 0)
+        .listRowSeparator(.hidden)
+    }
+
     private func send() {
         let t = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        let parent = replyTo.map { ($0.parent ?? 0) != 0 ? ($0.parent ?? 0) : $0.id } ?? 0
         sending = true
         Task {
             defer { sending = false }
-            if let r = try? await Api.shared.addComment(post.id, t) {
+            if let r = try? await Api.shared.addComment(post.id, t, parent: parent) {
                 comments.append(r.comment)
-                text = ""
+                text = ""; replyTo = nil
                 onCount(r.comments ?? comments.count)
+            }
+        }
+    }
+
+    private func like(_ c: CComment) {
+        guard let i = comments.firstIndex(where: { $0.id == c.id }) else { return }
+        let was = comments[i].liked ?? false
+        comments[i].liked = !was
+        comments[i].likes = max(0, (comments[i].likes ?? 0) + (was ? -1 : 1))
+        Task {
+            if let r = try? await Api.shared.likeComment(c.id), let j = comments.firstIndex(where: { $0.id == c.id }) {
+                comments[j].liked = r.liked
+                comments[j].likes = r.likes
             }
         }
     }
@@ -368,21 +424,19 @@ struct CommentsView: View {
         let body = "🚩 بلاغ عن تعليق مسيء\nالمنشور: #\(post.id)\nالتعليق: #\(c.id)\nالكاتب: \(c.user?.name ?? "") (#\(c.user?.id ?? 0))\nالنص: \(c.content ?? "")"
         Task {
             try? await Api.shared.sendSupport(body)
-            reported = true
+            notice = "وصل بلاغك إلى الإدارة وستتم مراجعته خلال 24 ساعة."
         }
     }
 
     private func delete(_ c: CComment) {
         Task {
             if (try? await Api.shared.deleteComment(c.id)) != nil {
-                comments.removeAll { $0.id == c.id }
+                comments.removeAll { $0.id == c.id || $0.parent == c.id }
                 onCount(comments.count)
             }
         }
     }
 }
-
-/* ======================= التواصل مع الإدارة ======================= */
 
 struct SupportChatView: View {
     let teacher: Int

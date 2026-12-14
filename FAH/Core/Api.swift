@@ -169,9 +169,13 @@ final class Api {
 
     func comments(_ id: Int) async throws -> CommentsResponse { try await get("feed/\(id)/comments") }
 
-    func addComment(_ id: Int, _ text: String) async throws -> CommentAdded {
-        try await post("feed/\(id)/comments", ["content": text])
+    func addComment(_ id: Int, _ text: String, parent: Int = 0) async throws -> CommentAdded {
+        var body: [String: Any] = ["content": text]
+        if parent > 0 { body["parent"] = parent }
+        return try await post("feed/\(id)/comments", body)
     }
+
+    func likeComment(_ id: Int) async throws -> LikeResponse { try await post("comments/\(id)/like") }
 
     func deleteComment(_ id: Int) async throws { _ = try await request("comments/\(id)", method: "DELETE") }
 

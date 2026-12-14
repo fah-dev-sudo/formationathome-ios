@@ -132,9 +132,12 @@ struct LikeResponse: Decodable { var liked: Bool; var likes: Int }
 
 struct CComment: Codable, Identifiable, Hashable {
     var id: Int
+    var parent: Int?
     var user: CUser?
     var content: String?
     var created: Int64?
+    var likes: Int?
+    var liked: Bool?
     var can_delete: Bool?
 }
 
