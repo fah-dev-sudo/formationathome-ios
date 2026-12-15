@@ -193,6 +193,10 @@ final class WebController: NSObject, ObservableObject, WKNavigationDelegate, WKU
             if u.contains("action=logout") || path.contains("/logout") {
                 return .cancel // الخروج يتم من التطبيق فقط
             }
+            // نموذج كلمة مرور الوثائق المحمية في ووردبريس يمر عبر wp-login.php?action=postpass
+            if path.hasPrefix("/wp-login"), (url.query ?? "").contains("action=postpass") {
+                return .allow
+            }
             if path.hasPrefix("/wp-login") {
                 // انتهت جلسة المنصة: نعيد الدخول التلقائي مرة واحدة
                 if Date().timeIntervalSince(lastForcedLogin) > 30 {

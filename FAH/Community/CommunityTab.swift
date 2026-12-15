@@ -357,8 +357,10 @@ struct CommentsView: View {
                         if c.user?.manager ?? false { Image(systemName: "checkmark.seal.fill").font(.caption2).foregroundColor(.fahBlue) }
                         Spacer(minLength: 0)
                         Menu {
-                            if c.user?.id != app.user?.id && !(c.user?.manager ?? false) {
+                            if c.user?.id != app.user?.id {
                                 Button { reportTarget = c } label: { Label("إبلاغ عن التعليق", systemImage: "exclamationmark.bubble") }
+                            }
+                            if c.user?.id != app.user?.id && !(c.user?.manager ?? false) {
                                 Button(role: .destructive) {
                                     BlockList.block(c.user?.id); blockedTick += 1
                                     notice = "لن تظهر لك تعليقات \(c.user?.name ?? "هذا المستخدم") بعد الآن."

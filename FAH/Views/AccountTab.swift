@@ -23,6 +23,10 @@ struct AccountTab: View {
     @EnvironmentObject var app: AppState
     @ObservedObject private var dm = DownloadManager.shared
     @State private var confirmLogout = false
+    @State private var confirmDelete = false
+    @State private var deleting = false
+    @State private var deleteDone = false
+    @State private var deleteError: String?
 
     private let site = Config.site
 
@@ -64,8 +68,8 @@ struct AccountTab: View {
                     Link(destination: URL(string: Config.whatsapp)!) {
                         Label("الدعم عبر واتساب", systemImage: "message.fill")
                     }
-                    Link(destination: URL(string: Config.deleteAccountURL)!) {
-                        Label("طلب حذف الحساب", systemImage: "person.crop.circle.badge.xmark")
+                    Button(role: .destructive) { confirmDelete = true } label: {
+                        Label("حذف الحساب", systemImage: "person.crop.circle.badge.xmark")
                     }
                     Button(role: .destructive) { confirmLogout = true } label: {
                         Label("تسجيل الخروج", systemImage: "rectangle.portrait.and.arrow.right")
@@ -83,6 +87,37 @@ struct AccountTab: View {
             .confirmationDialog("تسجيل الخروج؟ ستُحذف الفيديوهات والوثائق المحمّلة من هذا الهاتف.", isPresented: $confirmLogout, titleVisibility: .visible) {
                 Button("تسجيل الخروج", role: .destructive) { app.logout() }
                 Button("إلغاء", role: .cancel) {}
+            }
+            .confirmationDialog("حذف حسابك نهائياً؟", isPresented: $confirmDelete, titleVisibility: .visible) {
+                Button("نعم، احذف حسابي", role: .destructive) { requestDeletion() }
+                Button("إلغاء", role: .cancel) {}
+            } message: {
+                Text("سيُحذف حسابك وبياناتك الشخصية (الملف الشخصي، التعليقات، الرسائل، نتائج الاختبارات) خلال 30 يوماً على الأكثر، وستفقد الوصول إلى دوراتك. لا يمكن التراجع بعد الحذف.")
+            }
+            .alert("تم استلام طلب الحذف", isPresented: $deleteDone) {
+                Button("حسناً") { app.logout() }
+            } message: {
+                Text("سيُحذف حسابك خلال 30 يوماً على الأكثر، وستصلك رسالة تأكيد على بريدك. سيتم تسجيل خروجك الآن.")
+            }
+            .alert("تعذّر إرسال الطلب", isPresented: Binding(get: { deleteError != nil }, set: { if !$0 { deleteError = nil } })) {
+                Button("حسناً", role: .cancel) {}
+            } message: { Text(deleteError ?? "") }
+        }
+    }
+
+    /// طلب حذف الحساب من داخل التطبيق: يصل للإدارة في «رسائل الأساتذة» ثم يُحذف الحساب
+    private func requestDeletion() {
+        guard !deleting else { return }
+        deleting = true
+        let u = app.user
+        let body = "🗑️ طلب حذف الحساب من التطبيق\nالاسم: \(u?.displayName ?? "")\nالبريد: \(u?.email ?? "")\nالمعرّف: #\(u?.id ?? 0)\nيطلب الأستاذ حذف حسابه وبياناته نهائياً."
+        Task {
+            defer { deleting = false }
+            do {
+                try await Api.shared.sendSupport(body)
+                deleteDone = true
+            } catch {
+                deleteError = "تأكد من الاتصال بالإنترنت ثم أعد المحاولة."
             }
         }
     }
