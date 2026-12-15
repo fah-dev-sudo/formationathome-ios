@@ -1,5 +1,6 @@
 import SwiftUI
 import WebKit
+import Combine
 
 @main
 struct FAHApp: App {
@@ -28,10 +29,15 @@ struct FAHApp: App {
                 .environment(\.locale, Locale(identifier: "ar"))
                 .tint(.fahBlue)
                 .preferredColorScheme(.light)
+                // عودة الإنترنت والتطبيق مفتوح: نجلب الإشعارات الفائتة ونزامن
+                .onReceive(Net.shared.$isOnline.removeDuplicates().dropFirst()) { online in
+                    if online { app.onForeground() }
+                }
         }
         .onChange(of: phase) { p in
             if p == .active { app.onForeground() }
         }
+
     }
 }
 
@@ -102,6 +108,7 @@ final class AppState: ObservableObject {
             DownloadManager.shared.resumePending()
             await refreshMe()
             await refreshBadges()
+            await PushManager.shared.catchUp()
             await OfflineStore.shared.syncInBackground()
         }
     }
@@ -131,6 +138,7 @@ final class AppState: ObservableObject {
         // الرمز يُحذف بعد إلغاء تسجيل الهاتف في المنصة (الطلبات تحتاجه)
         Task {
             await PushManager.shared.unregister(remote: remote)
+            PushManager.shared.resetCatchUp()
             if remote { await Api.shared.logout() }
             Session.shared.clear()
         }
